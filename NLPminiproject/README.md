@@ -66,6 +66,9 @@ streamlit run app.py
 ```
 
 ## Example Usage
+<img width="1917" height="872" alt="Screenshot 2026-12-02 230754" src="https://github.com/user-attachments/assets/a96a8acb-af4a-4a18-a7af-d3929bf9dd30" />
+<img width="1912" height="607" alt="Screenshot 2026-12-02 230812" src="https://github.com/user-attachments/assets/a81ac3d7-785e-4995-a25d-f7a44855b4fb" />
+
 
 Enter `I love` and choose **Predict Next Words**. The app displays the most frequent words found after that context in *Emma*. Select a suggestion to append it to the sentence, then predict again.
 
