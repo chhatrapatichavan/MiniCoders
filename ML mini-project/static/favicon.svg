@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="FraudGuardML favicon">
+  <defs>
+    <linearGradient id="g" x1="0" x2="1" y1="0" y2="1">
+      <stop offset="0%" stop-color="#2563eb"/>
+      <stop offset="100%" stop-color="#0ea5e9"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="#eff6ff"/>
+  <path d="M20 46L26 18h12l-2 7h6l-2 6h-6l-3 19h-7zm7-10h8l-1 6h-8l1-6z" fill="url(#g)"/>
+  <path d="M28 11h8l-1 6h-8l1-6z" fill="#16a34a" opacity="0.9"/>
+</svg>

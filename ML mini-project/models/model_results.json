@@ -1,0 +1,74 @@
+{
+  "logistic_regression": {
+    "model_name": "logistic_regression",
+    "accuracy": 1.0,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "roc_auc": 1.0,
+    "avg_precision": 1.0,
+    "true_positives": 20,
+    "true_negatives": 980,
+    "false_positives": 0,
+    "false_negatives": 0,
+    "confusion_matrix": [
+      [
+        980,
+        0
+      ],
+      [
+        0,
+        20
+      ]
+    ],
+    "classification_report": "              precision    recall  f1-score   support\n\n  Legitimate       1.00      1.00      1.00       980\n       Fraud       1.00      1.00      1.00        20\n\n    accuracy                           1.00      1000\n   macro avg       1.00      1.00      1.00      1000\nweighted avg       1.00      1.00      1.00      1000\n"
+  },
+  "decision_tree": {
+    "model_name": "decision_tree",
+    "accuracy": 0.984,
+    "precision": 0.583333,
+    "recall": 0.7,
+    "f1": 0.636364,
+    "roc_auc": 0.844031,
+    "avg_precision": 0.382136,
+    "true_positives": 14,
+    "true_negatives": 970,
+    "false_positives": 10,
+    "false_negatives": 6,
+    "confusion_matrix": [
+      [
+        970,
+        10
+      ],
+      [
+        6,
+        14
+      ]
+    ],
+    "classification_report": "              precision    recall  f1-score   support\n\n  Legitimate       0.99      0.99      0.99       980\n       Fraud       0.58      0.70      0.64        20\n\n    accuracy                           0.98      1000\n   macro avg       0.79      0.84      0.81      1000\nweighted avg       0.99      0.98      0.98      1000\n"
+  },
+  "random_forest": {
+    "model_name": "random_forest",
+    "accuracy": 0.998,
+    "precision": 1.0,
+    "recall": 0.9,
+    "f1": 0.947368,
+    "roc_auc": 1.0,
+    "avg_precision": 1.0,
+    "true_positives": 18,
+    "true_negatives": 980,
+    "false_positives": 0,
+    "false_negatives": 2,
+    "confusion_matrix": [
+      [
+        980,
+        0
+      ],
+      [
+        2,
+        18
+      ]
+    ],
+    "classification_report": "              precision    recall  f1-score   support\n\n  Legitimate       1.00      1.00      1.00       980\n       Fraud       1.00      0.90      0.95        20\n\n    accuracy                           1.00      1000\n   macro avg       1.00      0.95      0.97      1000\nweighted avg       1.00      1.00      1.00      1000\n"
+  }
+}

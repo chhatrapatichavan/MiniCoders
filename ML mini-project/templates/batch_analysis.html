@@ -1,0 +1,223 @@
+{% extends "base.html" %}
+{% block title %}Batch Analysis — Credit Card Fraud Detection{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+
+  {% if not models_ready %}
+  <div class="alert alert-warning border-0 mb-4">
+    <i class="bi bi-exclamation-triangle-fill me-2"></i>
+    Models are not trained yet. Run <code>python scripts/train.py</code> first.
+  </div>
+  {% endif %}
+
+  <!-- Upload form -->
+  <div class="row mb-4">
+    <div class="col-lg-8">
+      <div class="card shadow-sm">
+        <div class="card-header bg-transparent border-0 pt-3">
+          <h5 class="card-title mb-1 fw-semibold">
+            <i class="bi bi-file-earmark-spreadsheet me-2"></i>Batch Transaction Analysis
+          </h5>
+          <p class="text-muted small mb-0">
+            Upload a CSV file containing multiple transactions. Maximum 10,000 rows / 50 MB.
+          </p>
+        </div>
+        <div class="card-body">
+          <form method="POST" action="{{ url_for('batch_predict') }}" enctype="multipart/form-data">
+            <div class="mb-3">
+              <label class="form-label fw-medium">Select Model</label>
+              <select class="form-select" name="model_name">
+                {% for m in available_models %}
+                  <option value="{{ m }}">{{ m.replace('_',' ').title() }}</option>
+                {% endfor %}
+                {% if not available_models %}
+                  <option disabled>No models trained</option>
+                {% endif %}
+              </select>
+            </div>
+            <div class="mb-3">
+              <label class="form-label fw-medium">
+                Upload CSV File <span class="text-danger">*</span>
+              </label>
+              <input type="file" class="form-control" name="batch_file" accept=".csv" required />
+              <div class="form-text">
+                Required columns: <code>Time, V1–V28, Amount</code>.
+                The <code>Class</code> column will be ignored if present.
+              </div>
+            </div>
+            <button type="submit" class="btn btn-primary"
+                    {% if not models_ready %}disabled{% endif %}>
+              <i class="bi bi-play-circle me-1"></i>Run Batch Analysis
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- Instructions card -->
+    <div class="col-lg-4">
+      <div class="card shadow-sm border-0 bg-light h-100">
+        <div class="card-body">
+          <h6 class="fw-semibold mb-3">
+            <i class="bi bi-question-circle me-1 text-primary"></i>How to use
+          </h6>
+          <ol class="small text-muted ps-3 mb-3">
+            <li class="mb-1">Prepare a CSV with the 30 feature columns</li>
+            <li class="mb-1">Select a trained model from the dropdown</li>
+            <li class="mb-1">Upload the CSV and click Run Batch Analysis</li>
+            <li class="mb-1">View the results table below</li>
+            <li class="mb-1">Download the predictions as CSV</li>
+          </ol>
+          <div class="alert alert-warning border-0 small mb-0 p-2">
+            <i class="bi bi-shield-exclamation me-1"></i>
+            Model predictions are probabilistic estimates, not verified fraud verdicts.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Results section -->
+  {% if results is defined and results %}
+
+  <!-- Summary cards -->
+  <div class="row g-3 mb-4">
+    <div class="col-sm-6 col-xl-3">
+      <div class="stat-card">
+        <div class="stat-icon bg-primary-subtle text-primary">
+          <i class="bi bi-table"></i>
+        </div>
+        <div>
+          <div class="stat-value">{{ total }}</div>
+          <div class="stat-label">Total Processed</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+      <div class="stat-card">
+        <div class="stat-icon bg-success-subtle text-success">
+          <i class="bi bi-check-circle"></i>
+        </div>
+        <div>
+          <div class="stat-value text-success">{{ legit_count }}</div>
+          <div class="stat-label">Likely Legitimate</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+      <div class="stat-card">
+        <div class="stat-icon bg-danger-subtle text-danger">
+          <i class="bi bi-exclamation-circle"></i>
+        </div>
+        <div>
+          <div class="stat-value text-danger">{{ fraud_count }}</div>
+          <div class="stat-label">Potentially Fraudulent</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+      <div class="stat-card">
+        <div class="stat-icon bg-warning-subtle text-warning">
+          <i class="bi bi-percent"></i>
+        </div>
+        <div>
+          <div class="stat-value text-warning">{{ fraud_pct }}%</div>
+          <div class="stat-label">Fraud Rate (Predicted)</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Results table -->
+  <div class="card shadow-sm">
+    <div class="card-header bg-transparent border-0 pt-3 d-flex justify-content-between align-items-center">
+      <div>
+        <h6 class="card-title mb-0 fw-semibold">Prediction Results</h6>
+        <small class="text-muted">Model: <strong>{{ model_name.replace('_',' ').title() }}</strong></small>
+      </div>
+      <form method="POST" action="{{ url_for('batch_download') }}" class="d-inline">
+        <input type="hidden" name="results_json" value='{{ results_json }}' />
+        <button type="submit" class="btn btn-sm btn-outline-success">
+          <i class="bi bi-download me-1"></i>Download CSV
+        </button>
+      </form>
+    </div>
+    <div class="card-body p-0">
+      <!-- Live search -->
+      <div class="p-3 border-bottom">
+        <input type="text" id="batchSearch" class="form-control form-control-sm"
+               placeholder="Search results by amount, label..." />
+      </div>
+
+      <div class="table-responsive">
+        <table class="table table-hover table-sm align-middle mb-0" id="batchTable">
+          <thead class="table-light">
+            <tr>
+              <th class="ps-3">#</th>
+              <th>Amount (\$)</th>
+              <th>Time</th>
+              <th>Result</th>
+              {% if results and results[0] is mapping and 'Fraud_Probability' in results[0] %}
+              <th>Fraud Probability</th>
+              {% endif %}
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in results[:500] %}
+            <tr class="{% if row.Predicted_Class == 1 %}table-danger-subtle{% endif %}">
+              <td class="ps-3 text-muted small">{{ loop.index }}</td>
+              <td>
+                {% if row.Amount is defined %}
+                  \${{ "%.2f"|format(row.Amount|float) }}
+                {% else %}—{% endif %}
+              </td>
+              <td><small class="text-muted">{{ row.Time }}</small></td>
+              <td>
+                {% if row.Predicted_Class == 1 %}
+                  <span class="badge bg-danger">Fraud</span>
+                {% else %}
+                  <span class="badge bg-success">Legitimate</span>
+                {% endif %}
+              </td>
+              {% if results[0] is mapping and 'Fraud_Probability' in results[0] %}
+              <td>
+                <div class="d-flex align-items-center gap-2">
+                  <div class="progress flex-grow-1" style="height:6px; min-width:80px;">
+                    <div class="progress-bar {% if row.Predicted_Class == 1 %}bg-danger{% else %}bg-success{% endif %}"
+                         style="width:{{ (row.Fraud_Probability * 100)|round(1) }}%"></div>
+                  </div>
+                  <small>{{ "%.1f"|format(row.Fraud_Probability * 100) }}%</small>
+                </div>
+              </td>
+              {% endif %}
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% if results|length > 500 %}
+      <div class="p-3 text-muted small text-center border-top">
+        Showing first 500 of {{ results|length }} rows. Download CSV for complete results.
+      </div>
+      {% endif %}
+    </div>
+  </div>
+  {% endif %}
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const searchEl = document.getElementById('batchSearch');
+if (searchEl) {
+  searchEl.addEventListener('input', function () {
+    const q = this.value.toLowerCase();
+    document.querySelectorAll('#batchTable tbody tr').forEach(row => {
+      row.style.display = row.textContent.toLowerCase().includes(q) ? '' : 'none';
+    });
+  });
+}
+</script>
+{% endblock %}

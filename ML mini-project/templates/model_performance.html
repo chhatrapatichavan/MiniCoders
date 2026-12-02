@@ -1,0 +1,277 @@
+{% extends "base.html" %}
+{% block title %}Model Performance — Credit Card Fraud Detection{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+
+  {% if not model_results %}
+  <div class="alert alert-warning border-0 mb-4">
+    <h5 class="alert-heading">
+      <i class="bi bi-exclamation-triangle-fill me-2"></i>No Model Results Available
+    </h5>
+    <p class="mb-0">
+      Train the models first: <code>python scripts/train.py</code><br />
+      Make sure <code>data/creditcard.csv</code> is present before running.
+    </p>
+  </div>
+  {% endif %}
+
+  <!-- Metric explanation banner -->
+  <div class="alert alert-info border-0 mb-4 small">
+    <i class="bi bi-info-circle-fill me-1"></i>
+    <strong>Why not just Accuracy?</strong>
+    In the ULB dataset, fraud is only ~0.17% of transactions. A model that always predicts
+    "Legitimate" would score ~99.83% accuracy while detecting <em>zero fraud cases</em>.
+    We prioritise <strong>F1-Score</strong>, <strong>Recall</strong>, and <strong>ROC-AUC</strong>.
+    All results are computed on the held-out test set ({{ (metadata.test_size|default(0.2)*100)|round(0)|int }}%
+    stratified split, never seen during training).
+  </div>
+
+  {% if model_results %}
+
+  <!-- Comparison Table -->
+  <div class="card shadow-sm mb-4">
+    <div class="card-header bg-transparent border-0 pt-3">
+      <h5 class="card-title mb-0 fw-semibold">
+        <i class="bi bi-table me-2"></i>Performance Comparison
+      </h5>
+      <small class="text-muted">
+        Source: held-out test set — {{ metadata.test_samples|default('N/A') }} samples
+      </small>
+    </div>
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th class="ps-4">Model</th>
+              <th>Accuracy</th>
+              <th>Precision</th>
+              <th>Recall</th>
+              <th class="text-primary fw-bold">F1-Score ↑</th>
+              <th class="text-primary fw-bold">ROC-AUC ↑</th>
+              <th>Avg Precision</th>
+              <th>TP</th><th>TN</th><th>FP</th><th>FN</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% set best_f1 = model_results.values()|map(attribute='f1')|list|max %}
+            {% for name, m in model_results.items() %}
+            <tr {% if m.f1 == best_f1 %}class="table-primary"{% endif %}>
+              <td class="ps-4 fw-medium">
+                {{ name.replace('_',' ').title() }}
+                {% if m.f1 == best_f1 %}
+                  <span class="badge bg-primary ms-1">Best F1</span>
+                {% endif %}
+              </td>
+              <td>{{ (m.accuracy  * 100)|round(2) }}%</td>
+              <td>{{ (m.precision * 100)|round(2) }}%</td>
+              <td>{{ (m.recall   * 100)|round(2) }}%</td>
+              <td class="fw-bold text-primary">{{ (m.f1        * 100)|round(2) }}%</td>
+              <td class="fw-bold text-primary">{{ (m.roc_auc   * 100)|round(2) }}%</td>
+              <td>{{ (m.avg_precision * 100)|round(2) }}%</td>
+              <td class="text-success">{{ m.true_positives  }}</td>
+              <td class="text-success">{{ m.true_negatives  }}</td>
+              <td class="text-danger" >{{ m.false_positives }}</td>
+              <td class="text-danger" >{{ m.false_negatives }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confusion Matrices -->
+  <h6 class="fw-semibold mb-3">Confusion Matrices</h6>
+  <div class="row g-3 mb-4">
+    {% for name, m in model_results.items() %}
+    <div class="col-lg-4">
+      <div class="card shadow-sm">
+        <div class="card-header bg-transparent border-0 pt-3">
+          <h6 class="card-title mb-0 fw-semibold">{{ name.replace('_',' ').title() }}</h6>
+        </div>
+        <div class="card-body">
+          <div class="confusion-matrix mb-3">
+            <div class="cm-grid">
+              <div class="cm-label"></div>
+              <div class="cm-label text-center small fw-medium">Pred. Legit</div>
+              <div class="cm-label text-center small fw-medium">Pred. Fraud</div>
+
+              <div class="cm-label small fw-medium">Actual Legit</div>
+              <div class="cm-cell cm-tn">
+                <div class="small text-muted">TN</div>
+                <strong>{{ m.true_negatives }}</strong>
+              </div>
+              <div class="cm-cell cm-fp">
+                <div class="small text-muted">FP</div>
+                <strong>{{ m.false_positives }}</strong>
+              </div>
+
+              <div class="cm-label small fw-medium">Actual Fraud</div>
+              <div class="cm-cell cm-fn">
+                <div class="small text-muted">FN</div>
+                <strong>{{ m.false_negatives }}</strong>
+              </div>
+              <div class="cm-cell cm-tp">
+                <div class="small text-muted">TP</div>
+                <strong>{{ m.true_positives }}</strong>
+              </div>
+            </div>
+          </div>
+
+          <div class="row g-2 text-center small">
+            <div class="col-6">
+              <div class="bg-light rounded p-2">
+                <div class="text-muted">F1-Score</div>
+                <strong class="text-primary">{{ (m.f1 * 100)|round(2) }}%</strong>
+              </div>
+            </div>
+            <div class="col-6">
+              <div class="bg-light rounded p-2">
+                <div class="text-muted">ROC-AUC</div>
+                <strong class="text-primary">{{ (m.roc_auc * 100)|round(2) }}%</strong>
+              </div>
+            </div>
+            <div class="col-6">
+              <div class="bg-light rounded p-2">
+                <div class="text-muted">Precision</div>
+                <strong>{{ (m.precision * 100)|round(2) }}%</strong>
+              </div>
+            </div>
+            <div class="col-6">
+              <div class="bg-light rounded p-2">
+                <div class="text-muted">Recall</div>
+                <strong>{{ (m.recall * 100)|round(2) }}%</strong>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+  <!-- Charts -->
+  <div class="row g-3 mb-4">
+    <div class="col-lg-6">
+      <div class="card shadow-sm">
+        <div class="card-header bg-transparent border-0 pt-3">
+          <h6 class="card-title mb-0 fw-semibold">Radar — All Metrics</h6>
+        </div>
+        <div class="card-body">
+          <canvas id="radarChart" style="max-height:300px;"></canvas>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <div class="card shadow-sm">
+        <div class="card-header bg-transparent border-0 pt-3">
+          <h6 class="card-title mb-0 fw-semibold">F1-Score &amp; ROC-AUC Comparison</h6>
+        </div>
+        <div class="card-body">
+          <canvas id="f1AucChart" style="max-height:300px;"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Classification Reports -->
+  <h6 class="fw-semibold mb-3">Classification Reports</h6>
+  <div class="row g-3">
+    {% for name, m in model_results.items() %}
+    <div class="col-lg-4">
+      <div class="card shadow-sm">
+        <div class="card-header bg-transparent border-0 pt-3">
+          <h6 class="card-title mb-0 fw-semibold">{{ name.replace('_',' ').title() }}</h6>
+        </div>
+        <div class="card-body p-3">
+          <pre class="bg-light p-3 rounded mb-0" style="font-size:0.72rem; white-space:pre-wrap;">{{ m.classification_report }}</pre>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% if model_results %}
+<script>
+const mdata = {{ model_results | tojson }};
+const names = Object.keys(mdata).map(k => k.replace(/_/g,' ').replace(/\b\w/g, c => c.toUpperCase()));
+const colors = ['#0d6efd','#198754','#dc3545'];
+
+// Radar chart
+new Chart(document.getElementById('radarChart').getContext('2d'), {
+  type: 'radar',
+  data: {
+    labels: ['Accuracy','Precision','Recall','F1-Score','ROC-AUC','Avg Precision'],
+    datasets: Object.keys(mdata).map((k, i) => ({
+      label: names[i],
+      data: ['accuracy','precision','recall','f1','roc_auc','avg_precision']
+             .map(m => parseFloat((mdata[k][m]*100).toFixed(2))),
+      fill: true,
+      backgroundColor: colors[i] + '20',
+      borderColor: colors[i],
+      pointBackgroundColor: colors[i],
+      borderWidth: 2,
+    }))
+  },
+  options: {
+    scales: {
+      r: {
+        beginAtZero: false,
+        min: 0, max: 100,
+        ticks: { callback: v => v + '%', font: { size: 10 } },
+        pointLabels: { font: { size: 11 } }
+      }
+    },
+    plugins: { legend: { position: 'bottom', labels: { padding: 15, font: { size: 11 } } } }
+  }
+});
+
+// F1 vs ROC-AUC bar
+new Chart(document.getElementById('f1AucChart').getContext('2d'), {
+  type: 'bar',
+  data: {
+    labels: names,
+    datasets: [
+      {
+        label: 'F1-Score',
+        data: Object.values(mdata).map(v => parseFloat((v.f1*100).toFixed(2))),
+        backgroundColor: '#0d6efd',
+        borderRadius: 4,
+      },
+      {
+        label: 'ROC-AUC',
+        data: Object.values(mdata).map(v => parseFloat((v.roc_auc*100).toFixed(2))),
+        backgroundColor: '#198754',
+        borderRadius: 4,
+      },
+      {
+        label: 'Recall',
+        data: Object.values(mdata).map(v => parseFloat((v.recall*100).toFixed(2))),
+        backgroundColor: '#fd7e14',
+        borderRadius: 4,
+      },
+    ]
+  },
+  options: {
+    responsive: true,
+    plugins: { legend: { position: 'top', labels: { font: { size: 11 } } } },
+    scales: {
+      y: {
+        min: 0, max: 100,
+        ticks: { callback: v => v + '%' },
+        grid: { color: '#f0f0f0' }
+      },
+      x: { grid: { display: false } }
+    }
+  }
+});
+</script>
+{% endif %}
+{% endblock %}

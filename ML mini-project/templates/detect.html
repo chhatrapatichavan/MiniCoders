@@ -1,0 +1,278 @@
+{% extends "base.html" %}
+{% block title %}Detect Fraud — Credit Card Fraud Detection{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+
+  <!-- No models banner -->
+  {% if not models_ready %}
+  <div class="alert alert-warning border-0 mb-4">
+    <i class="bi bi-exclamation-triangle-fill me-2"></i>
+    Models are not trained yet. Run <code>python scripts/train.py</code> first.
+  </div>
+  {% endif %}
+
+  <!-- ====== RESULT PANEL ====== -->
+  {% if result %}
+  <div class="row mb-4">
+    <div class="col-lg-8 offset-lg-2">
+      <div class="card border-0 shadow result-card {% if result.is_fraud %}result-fraud{% else %}result-legit{% endif %}">
+        <div class="card-body p-4">
+          <div class="d-flex align-items-center mb-3">
+            {% if result.is_fraud %}
+              <span class="result-icon bg-danger text-white rounded-circle me-3">
+                <i class="bi bi-exclamation-triangle-fill"></i>
+              </span>
+              <div>
+                <h4 class="mb-0 text-danger fw-bold">⚠ POTENTIALLY FRAUDULENT</h4>
+                <small class="text-muted">The model flagged this transaction as suspicious</small>
+              </div>
+            {% else %}
+              <span class="result-icon bg-success text-white rounded-circle me-3">
+                <i class="bi bi-check-lg"></i>
+              </span>
+              <div>
+                <h4 class="mb-0 text-success fw-bold">✓ LIKELY LEGITIMATE</h4>
+                <small class="text-muted">The model did not detect fraud patterns</small>
+              </div>
+            {% endif %}
+          </div>
+
+          <div class="row g-3">
+            <div class="col-sm-6 col-md-3">
+              <div class="result-meta">
+                <div class="text-muted small">Reference ID</div>
+                <code class="fw-bold">{{ result.reference_id }}</code>
+              </div>
+            </div>
+            <div class="col-sm-6 col-md-3">
+              <div class="result-meta">
+                <div class="text-muted small">Model Used</div>
+                <strong>{{ result.model_name.replace('_',' ').title() }}</strong>
+              </div>
+            </div>
+            <div class="col-sm-6 col-md-3">
+              <div class="result-meta">
+                <div class="text-muted small">Amount</div>
+                <strong>{% if result.amount %}\${{ "%.2f"|format(result.amount|float) }}{% else %}—{% endif %}</strong>
+              </div>
+            </div>
+            <div class="col-sm-6 col-md-3">
+              <div class="result-meta">
+                <div class="text-muted small">Timestamp (UTC)</div>
+                <strong>{{ result.timestamp[:19] }}</strong>
+              </div>
+            </div>
+          </div>
+
+          {% if result.fraud_probability is not none %}
+          <div class="mt-3">
+            <div class="d-flex justify-content-between mb-1 small">
+              <span class="text-muted">Estimated Fraud Probability</span>
+              <strong>{{ "%.2f"|format(result.fraud_probability * 100) }}%</strong>
+            </div>
+            <div class="progress" style="height:8px;">
+              <div class="progress-bar {% if result.is_fraud %}bg-danger{% else %}bg-success{% endif %}"
+                   style="width: {{ (result.fraud_probability * 100)|round(1) }}%"></div>
+            </div>
+          </div>
+          {% endif %}
+
+          <div class="alert alert-secondary border-0 mt-3 mb-0 small">
+            <i class="bi bi-info-circle me-1"></i>
+            <strong>Disclaimer:</strong> This is a machine learning probability estimate, not a guaranteed determination of fraud.
+            This system is an educational prototype and should not be used for real banking decisions.
+            Predictions are based on statistical patterns in the training data.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- ====== INPUT TABS ====== -->
+  <div class="row">
+    <div class="col-lg-10 offset-lg-1">
+      <div class="card shadow-sm">
+        <div class="card-header bg-transparent border-0 pt-3">
+          <h5 class="card-title mb-1 fw-semibold"><i class="bi bi-search me-2"></i>Transaction Fraud Detection</h5>
+          <p class="text-muted small mb-0">
+            Enter transaction features below. V1–V28 are anonymised principal components from the ULB dataset
+            and do not represent directly interpretable customer attributes.
+          </p>
+        </div>
+        <div class="card-body">
+
+          <!-- Model selector -->
+          <div class="mb-3 row align-items-center">
+            <label class="col-sm-3 col-form-label fw-medium">Select Model</label>
+            <div class="col-sm-4">
+              <select class="form-select" id="globalModelSelect">
+                {% for m in available_models %}
+                  <option value="{{ m }}">{{ m.replace('_',' ').title() }}</option>
+                {% endfor %}
+                {% if not available_models %}
+                  <option disabled>No models trained</option>
+                {% endif %}
+              </select>
+            </div>
+          </div>
+
+          <!-- Tabs -->
+          <ul class="nav nav-tabs mb-3" id="inputTabs">
+            <li class="nav-item">
+              <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tabForm">
+                <i class="bi bi-ui-radios me-1"></i>Manual Form
+              </button>
+            </li>
+            <li class="nav-item">
+              <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabCSV">
+                <i class="bi bi-file-csv me-1"></i>CSV Upload
+              </button>
+            </li>
+          </ul>
+
+          <div class="tab-content">
+
+            <!-- TAB A: Manual Form -->
+            <div class="tab-pane fade show active" id="tabForm">
+              <form method="POST" action="{{ url_for('predict') }}" id="manualForm" novalidate>
+                <input type="hidden" name="input_method" value="form" />
+                <input type="hidden" name="model_name" id="formModelName" value="random_forest" />
+
+                <!-- Transaction Info -->
+                <div class="accordion mb-3" id="accordionFeatures">
+
+                  <div class="accordion-item border rounded-3 mb-2">
+                    <h2 class="accordion-header">
+                      <button class="accordion-button fw-medium rounded-3" type="button"
+                              data-bs-toggle="collapse" data-bs-target="#sec1">
+                        <i class="bi bi-info-circle me-2 text-primary"></i>Transaction Information
+                      </button>
+                    </h2>
+                    <div id="sec1" class="accordion-collapse collapse show">
+                      <div class="accordion-body">
+                        <div class="row g-3">
+                          <div class="col-sm-6">
+                            <label class="form-label small fw-medium">Time <span class="text-danger">*</span></label>
+                            <input type="number" step="any" class="form-control form-control-sm"
+                                   name="Time" placeholder="e.g. 406" required />
+                            <div class="form-text">Seconds elapsed since first transaction</div>
+                          </div>
+                          <div class="col-sm-6">
+                            <label class="form-label small fw-medium">Amount <span class="text-danger">*</span></label>
+                            <div class="input-group input-group-sm">
+                              <span class="input-group-text">$</span>
+                              <input type="number" step="any" class="form-control"
+                                     name="Amount" placeholder="e.g. 149.62" required min="0" />
+                            </div>
+                            <div class="form-text">Transaction amount in USD</div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="accordion-item border rounded-3 mb-2">
+                    <h2 class="accordion-header">
+                      <button class="accordion-button collapsed fw-medium" type="button"
+                              data-bs-toggle="collapse" data-bs-target="#sec2">
+                        <i class="bi bi-grid me-2 text-info"></i>Principal Components V1 – V14
+                      </button>
+                    </h2>
+                    <div id="sec2" class="accordion-collapse collapse">
+                      <div class="accordion-body">
+                        <p class="text-muted small mb-3">
+                          These are anonymised PCA-transformed features from the original dataset.
+                          Typical range: approximately −10 to +10.
+                        </p>
+                        <div class="row g-2">
+                          {% for i in range(1, 15) %}
+                          <div class="col-sm-6 col-md-4 col-lg-3">
+                            <label class="form-label small fw-medium">V{{ i }} <span class="text-danger">*</span></label>
+                            <input type="number" step="any" class="form-control form-control-sm"
+                                   name="V{{ i }}" placeholder="0.0" required />
+                          </div>
+                          {% endfor %}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="accordion-item border rounded-3 mb-2">
+                    <h2 class="accordion-header">
+                      <button class="accordion-button collapsed fw-medium" type="button"
+                              data-bs-toggle="collapse" data-bs-target="#sec3">
+                        <i class="bi bi-grid me-2 text-warning"></i>Principal Components V15 – V28
+                      </button>
+                    </h2>
+                    <div id="sec3" class="accordion-collapse collapse">
+                      <div class="accordion-body">
+                        <div class="row g-2">
+                          {% for i in range(15, 29) %}
+                          <div class="col-sm-6 col-md-4 col-lg-3">
+                            <label class="form-label small fw-medium">V{{ i }} <span class="text-danger">*</span></label>
+                            <input type="number" step="any" class="form-control form-control-sm"
+                                   name="V{{ i }}" placeholder="0.0" required />
+                          </div>
+                          {% endfor %}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                </div><!-- end accordion -->
+
+                <div class="d-flex gap-2 mt-3">
+                  <button type="submit" class="btn btn-primary"
+                          {% if not models_ready %}disabled{% endif %}>
+                    <i class="bi bi-search me-1"></i>Predict Transaction
+                  </button>
+                  <button type="reset" class="btn btn-outline-secondary">
+                    <i class="bi bi-arrow-counterclockwise me-1"></i>Reset
+                  </button>
+                </div>
+              </form>
+            </div><!-- end tab-pane -->
+
+            <!-- TAB B: CSV Upload -->
+            <div class="tab-pane fade" id="tabCSV">
+              <form method="POST" action="{{ url_for('predict') }}"
+                    enctype="multipart/form-data" id="csvForm">
+                <input type="hidden" name="input_method" value="csv" />
+                <input type="hidden" name="model_name" id="csvModelName" value="random_forest" />
+
+                <div class="mb-3">
+                  <label class="form-label fw-medium">Upload Single-Row CSV</label>
+                  <input type="file" class="form-control" name="csv_file" accept=".csv" required />
+                  <div class="form-text">
+                    Upload a CSV with one row containing columns:
+                    Time, V1–V28, Amount.
+                    The <code>Class</code> column will be ignored if present.
+                  </div>
+                </div>
+
+                <div class="alert alert-light border small">
+                  <strong>Required columns (30 total):</strong><br />
+                  <code>Time, V1, V2, V3, ..., V28, Amount</code>
+                </div>
+
+                <button type="submit" class="btn btn-primary"
+                        {% if not models_ready %}disabled{% endif %}>
+                  <i class="bi bi-upload me-1"></i>Upload &amp; Predict
+                </button>
+              </form>
+            </div>
+
+          </div><!-- end tab-content -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/detect.js') }}"></script>
+{% endblock %}

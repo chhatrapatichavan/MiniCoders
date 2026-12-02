@@ -1,0 +1,315 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — Credit Card Fraud Detection{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+
+  <!-- ====== DATASET MISSING BANNER ====== -->
+  {% if not ds_summary.available %}
+  <div class="alert alert-warning border-0 rounded-3 mb-4 shadow-sm" role="alert">
+    <h5 class="alert-heading"><i class="bi bi-exclamation-triangle-fill me-2"></i>Dataset Not Found</h5>
+    <p class="mb-1">{{ ds_summary.message }}</p>
+    <hr />
+    <p class="mb-0">
+      Download <strong>creditcard.csv</strong> from
+      <a href="https://www.kaggle.com/datasets/mlg-ulb/creditcardfraud" target="_blank" class="alert-link">Kaggle → mlg-ulb/creditcardfraud</a>
+      and place it inside the <code>data/</code> directory, then run:
+      <code>python scripts/train.py</code>
+    </p>
+  </div>
+  {% endif %}
+
+  <!-- ====== MODELS NOT TRAINED BANNER ====== -->
+  {% if ds_summary.available and not models_ready %}
+  <div class="alert alert-info border-0 rounded-3 mb-4 shadow-sm" role="alert">
+    <h5 class="alert-heading"><i class="bi bi-info-circle-fill me-2"></i>Models Not Yet Trained</h5>
+    <p class="mb-0">Dataset is available but models have not been trained yet. Run: <code>python scripts/train.py</code></p>
+  </div>
+  {% endif %}
+
+  <!-- ====== SUMMARY CARDS ====== -->
+  <div class="row g-3 mb-4">
+    <div class="col-sm-6 col-xl-3">
+      <div class="stat-card">
+        <div class="stat-icon bg-primary-subtle text-primary">
+          <i class="bi bi-credit-card-2-front"></i>
+        </div>
+        <div>
+          <div class="stat-value">
+            {% if ds_summary.available %}
+              {{ "{:,}".format(ds_summary.total_transactions) }}
+            {% else %}—{% endif %}
+          </div>
+          <div class="stat-label">Total Transactions</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-sm-6 col-xl-3">
+      <div class="stat-card">
+        <div class="stat-icon bg-success-subtle text-success">
+          <i class="bi bi-check-circle"></i>
+        </div>
+        <div>
+          <div class="stat-value text-success">
+            {% if ds_summary.available %}
+              {{ "{:,}".format(ds_summary.legit_count) }}
+            {% else %}—{% endif %}
+          </div>
+          <div class="stat-label">Legitimate Transactions</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-sm-6 col-xl-3">
+      <div class="stat-card">
+        <div class="stat-icon bg-danger-subtle text-danger">
+          <i class="bi bi-exclamation-circle"></i>
+        </div>
+        <div>
+          <div class="stat-value text-danger">
+            {% if ds_summary.available %}
+              {{ "{:,}".format(ds_summary.fraud_count) }}
+            {% else %}—{% endif %}
+          </div>
+          <div class="stat-label">Fraudulent Transactions</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-sm-6 col-xl-3">
+      <div class="stat-card">
+        <div class="stat-icon bg-warning-subtle text-warning">
+          <i class="bi bi-percent"></i>
+        </div>
+        <div>
+          <div class="stat-value text-warning">
+            {% if ds_summary.available %}
+              {{ ds_summary.fraud_percentage }}%
+            {% else %}—{% endif %}
+          </div>
+          <div class="stat-label">Fraud Percentage</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====== CHARTS ROW ====== -->
+  <div class="row g-3 mb-4">
+
+    <!-- Fraud vs Legit Donut -->
+    <div class="col-lg-4">
+      <div class="card shadow-sm h-100">
+        <div class="card-header bg-transparent border-0 pt-3 pb-0">
+          <h6 class="card-title mb-0 fw-semibold">Transaction Distribution</h6>
+          <small class="text-muted">From dataset</small>
+        </div>
+        <div class="card-body d-flex align-items-center justify-content-center">
+          {% if ds_summary.available %}
+          <canvas id="distributionChart" style="max-height:260px;"></canvas>
+          {% else %}
+          <div class="text-center text-muted py-5">
+            <i class="bi bi-bar-chart fs-1 d-block mb-2 opacity-25"></i>
+            Chart unavailable — dataset missing
+          </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <!-- Model Performance Bar -->
+    <div class="col-lg-8">
+      <div class="card shadow-sm h-100">
+        <div class="card-header bg-transparent border-0 pt-3 pb-0">
+          <h6 class="card-title mb-0 fw-semibold">Model Comparison</h6>
+          <small class="text-muted">Evaluated on held-out test set</small>
+        </div>
+        <div class="card-body">
+          {% if model_results %}
+          <canvas id="modelComparisonChart" style="max-height:260px;"></canvas>
+          {% else %}
+          <div class="text-center text-muted py-5">
+            <i class="bi bi-cpu fs-1 d-block mb-2 opacity-25"></i>
+            No model results yet — run <code>python scripts/train.py</code>
+          </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====== BOTTOM ROW: dataset info + recent predictions ====== -->
+  <div class="row g-3">
+
+    <!-- Dataset Info -->
+    <div class="col-lg-4">
+      <div class="card shadow-sm">
+        <div class="card-header bg-transparent border-0 pt-3 pb-0">
+          <h6 class="card-title mb-0 fw-semibold"><i class="bi bi-database me-1"></i>Dataset Overview</h6>
+        </div>
+        <div class="card-body">
+          {% if ds_summary.available %}
+          <ul class="list-group list-group-flush small">
+            <li class="list-group-item px-0 d-flex justify-content-between">
+              <span class="text-muted">Total Rows</span>
+              <strong>{{ "{:,}".format(ds_summary.total_transactions) }}</strong>
+            </li>
+            <li class="list-group-item px-0 d-flex justify-content-between">
+              <span class="text-muted">Columns</span>
+              <strong>{{ ds_summary.shape[1] }}</strong>
+            </li>
+            <li class="list-group-item px-0 d-flex justify-content-between">
+              <span class="text-muted">Missing Values</span>
+              <strong class="{% if ds_summary.missing_values > 0 %}text-danger{% else %}text-success{% endif %}">
+                {{ ds_summary.missing_values }}
+              </strong>
+            </li>
+            <li class="list-group-item px-0 d-flex justify-content-between">
+              <span class="text-muted">Duplicate Records</span>
+              <strong>{{ ds_summary.duplicate_records }}</strong>
+            </li>
+            <li class="list-group-item px-0 d-flex justify-content-between">
+              <span class="text-muted">Legitimate</span>
+              <strong class="text-success">{{ "{:,}".format(ds_summary.legit_count) }}</strong>
+            </li>
+            <li class="list-group-item px-0 d-flex justify-content-between">
+              <span class="text-muted">Fraudulent</span>
+              <strong class="text-danger">{{ "{:,}".format(ds_summary.fraud_count) }}</strong>
+            </li>
+            <li class="list-group-item px-0 d-flex justify-content-between">
+              <span class="text-muted">Fraud %</span>
+              <strong class="text-warning">{{ ds_summary.fraud_percentage }}%</strong>
+            </li>
+          </ul>
+          {% else %}
+          <div class="text-center text-muted py-3">
+            <i class="bi bi-database-slash fs-2 d-block mb-2 opacity-25"></i>
+            Dataset not available
+          </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <!-- Recent Predictions -->
+    <div class="col-lg-8">
+      <div class="card shadow-sm">
+        <div class="card-header bg-transparent border-0 pt-3 pb-0 d-flex justify-content-between align-items-center">
+          <h6 class="card-title mb-0 fw-semibold"><i class="bi bi-clock-history me-1"></i>Recent Predictions</h6>
+          <a href="{{ url_for('history') }}" class="btn btn-sm btn-outline-primary">View All</a>
+        </div>
+        <div class="card-body p-0">
+          {% if recent_predictions %}
+          <div class="table-responsive">
+            <table class="table table-hover table-sm align-middle mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th class="ps-3">Ref ID</th>
+                  <th>Model</th>
+                  <th>Amount</th>
+                  <th>Result</th>
+                  <th>Time</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for p in recent_predictions %}
+                <tr>
+                  <td class="ps-3"><code class="small">{{ p.reference_id }}</code></td>
+                  <td><small class="text-muted">{{ p.model_name.replace('_',' ').title() }}</small></td>
+                  <td>
+                    {% if p.amount %}
+                      <small>\${{ "%.2f"|format(p.amount|float) }}</small>
+                    {% else %}—{% endif %}
+                  </td>
+                  <td>
+                    {% if p.is_fraud %}
+                      <span class="badge bg-danger">Fraud</span>
+                    {% else %}
+                      <span class="badge bg-success">Legitimate</span>
+                    {% endif %}
+                  </td>
+                  <td><small class="text-muted">{{ p.timestamp[:16] }}</small></td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% else %}
+          <div class="text-center text-muted py-4">
+            <i class="bi bi-inbox fs-2 d-block mb-2 opacity-25"></i>
+            No predictions yet. <a href="{{ url_for('detect') }}">Try a prediction →</a>
+          </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% if ds_summary.available %}
+<script>
+// Donut chart — transaction distribution
+const distCtx = document.getElementById('distributionChart').getContext('2d');
+new Chart(distCtx, {
+  type: 'doughnut',
+  data: {
+    labels: ['Legitimate', 'Fraudulent'],
+    datasets: [{
+      data: [{{ ds_summary.legit_count }}, {{ ds_summary.fraud_count }}],
+      backgroundColor: ['#198754', '#dc3545'],
+      borderWidth: 0,
+      hoverOffset: 6,
+    }]
+  },
+  options: {
+    cutout: '65%',
+    plugins: {
+      legend: { position: 'bottom', labels: { padding: 20, font: { size: 12 } } },
+      tooltip: {
+        callbacks: {
+          label: ctx => ` ${ctx.label}: ${ctx.parsed.toLocaleString()} (${((ctx.parsed/{{ ds_summary.total_transactions }})*100).toFixed(3)}%)`
+        }
+      }
+    }
+  }
+});
+</script>
+{% endif %}
+
+{% if model_results %}
+<script>
+const modelData = {{ model_results | tojson }};
+const modelNames = Object.keys(modelData).map(k => k.replace(/_/g,' ').replace(/\b\w/g, c=>c.toUpperCase()));
+const metrics = ['accuracy','precision','recall','f1','roc_auc'];
+const metricLabels = ['Accuracy','Precision','Recall','F1','ROC-AUC'];
+const colors = ['#0d6efd','#198754','#fd7e14','#dc3545','#6f42c1'];
+
+const datasets = metrics.map((m, i) => ({
+  label: metricLabels[i],
+  data: Object.values(modelData).map(v => parseFloat((v[m]*100).toFixed(2))),
+  backgroundColor: colors[i],
+  borderRadius: 4,
+}));
+
+const mcCtx = document.getElementById('modelComparisonChart').getContext('2d');
+new Chart(mcCtx, {
+  type: 'bar',
+  data: { labels: modelNames, datasets },
+  options: {
+    responsive: true,
+    plugins: {
+      legend: { position: 'top', labels: { padding: 12, font: { size: 11 } } },
+      tooltip: { callbacks: { label: ctx => ` ${ctx.dataset.label}: ${ctx.parsed.y}%` } }
+    },
+    scales: {
+      y: { min: 0, max: 100, ticks: { callback: v => v + '%' }, grid: { color: '#f0f0f0' } },
+      x: { grid: { display: false } }
+    }
+  }
+});
+</script>
+{% endif %}
+{% endblock %}

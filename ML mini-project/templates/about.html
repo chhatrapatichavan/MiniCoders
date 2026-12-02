@@ -1,0 +1,191 @@
+{% extends "base.html" %}
+{% block title %}About — Credit Card Fraud Detection{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+  <div class="row">
+
+    <!-- Main content -->
+    <div class="col-lg-9">
+
+      <div class="card shadow-sm mb-4">
+        <div class="card-body p-4">
+          <h4 class="fw-bold mb-1">
+            <i class="bi bi-shield-lock-fill me-2 text-primary"></i>
+            Credit Card Fraud Detection Using Machine Learning
+          </h4>
+          <p class="text-muted mb-3">Computer Engineering — Final Year Mini Project</p>
+
+          <p>
+            This system is an <strong>educational machine learning prototype</strong> demonstrating how
+            supervised classification algorithms can flag potentially fraudulent credit card transactions.
+            It is <em>not</em> a production banking security tool.
+          </p>
+
+          <h6 class="fw-semibold mt-4 mb-2">Problem Statement</h6>
+          <p>
+            Credit card fraud causes billions of dollars in losses annually worldwide. Automated fraud
+            detection faces the <strong>class imbalance problem</strong> — in the ULB dataset, fraudulent
+            transactions account for only ~0.17% of all records. A naive model that always predicts
+            "Legitimate" would achieve ~99.83% accuracy yet detect <em>zero</em> fraud cases — making
+            accuracy a misleading metric for this problem.
+          </p>
+
+          <h6 class="fw-semibold mt-4 mb-2">Objectives</h6>
+          <ul>
+            <li>Load and analyse the ULB Credit Card Fraud Detection dataset</li>
+            <li>Handle severe class imbalance using SMOTE (Synthetic Minority Over-sampling Technique)</li>
+            <li>Train three classifiers: Logistic Regression, Decision Tree, Random Forest</li>
+            <li>Evaluate using F1-Score, ROC-AUC, and Precision-Recall (not just accuracy)</li>
+            <li>Enable real-time single and batch transaction fraud prediction</li>
+            <li>Store all prediction history in an SQLite database</li>
+          </ul>
+
+          <h6 class="fw-semibold mt-4 mb-2">Dataset</h6>
+          <p>
+            <strong>Source:</strong>
+            <a href="https://www.kaggle.com/datasets/mlg-ulb/creditcardfraud" target="_blank" rel="noopener">
+              Kaggle — Credit Card Fraud Detection (ULB Machine Learning Group)
+            </a><br />
+            Contains 284,807 transactions by European cardholders (September 2013, two days).
+            Features V1–V28 are PCA-transformed (anonymised for privacy). Only Time and Amount
+            are in original scale.
+          </p>
+
+          <h6 class="fw-semibold mt-4 mb-2">Why SMOTE?</h6>
+          <p>
+            SMOTE (Synthetic Minority Over-sampling Technique) creates synthetic training samples
+            for the minority class (fraud) by interpolating between existing fraud examples in
+            feature space. Key rules followed in this project:
+          </p>
+          <ul>
+            <li>SMOTE is applied <strong>only to training data</strong> — never to the test set</li>
+            <li>The train/test split is performed <strong>before</strong> SMOTE</li>
+            <li>The test set retains the original imbalanced distribution to simulate real-world evaluation</li>
+            <li>Applying SMOTE before splitting would cause data leakage and inflated metrics</li>
+          </ul>
+
+          <h6 class="fw-semibold mt-4 mb-2">Evaluation Metrics Explained</h6>
+          <div class="table-responsive">
+            <table class="table table-bordered table-sm small mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th>Metric</th><th>Formula</th><th>What it measures</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>Accuracy</strong></td>
+                  <td>(TP+TN)/(TP+TN+FP+FN)</td>
+                  <td>Overall correct predictions — misleading for imbalanced data</td>
+                </tr>
+                <tr>
+                  <td><strong>Precision</strong></td>
+                  <td>TP/(TP+FP)</td>
+                  <td>Of all predicted frauds, how many were actual fraud</td>
+                </tr>
+                <tr>
+                  <td><strong>Recall (Sensitivity)</strong></td>
+                  <td>TP/(TP+FN)</td>
+                  <td>Of all actual frauds, how many did we detect</td>
+                </tr>
+                <tr>
+                  <td><strong>F1-Score</strong></td>
+                  <td>2·(P·R)/(P+R)</td>
+                  <td>Harmonic mean of precision and recall — primary metric</td>
+                </tr>
+                <tr>
+                  <td><strong>ROC-AUC</strong></td>
+                  <td>Area under ROC curve</td>
+                  <td>Model's ability to discriminate classes at all thresholds</td>
+                </tr>
+                <tr>
+                  <td><strong>Avg Precision (PR-AUC)</strong></td>
+                  <td>Area under P-R curve</td>
+                  <td>Better for imbalanced datasets than ROC-AUC</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h6 class="fw-semibold mt-4 mb-2">Limitations</h6>
+          <ul class="small text-muted">
+            <li>Educational prototype only — not for real banking security decisions</li>
+            <li>V1–V28 are anonymised PCA features and cannot be interpreted directly</li>
+            <li>Predictions are probabilistic estimates, not definitive fraud verdicts</li>
+            <li>Does not collect real card numbers, CVV, PIN, or OTP</li>
+            <li>Performance depends on training data quality and representativeness</li>
+            <li>The model was trained on European cardholders' data from 2013</li>
+          </ul>
+
+          <h6 class="fw-semibold mt-4 mb-2">Future Enhancements</h6>
+          <ul class="small text-muted">
+            <li>XGBoost / LightGBM for potentially better fraud recall</li>
+            <li>Real-time streaming transaction input</li>
+            <li>Explainability using SHAP values</li>
+            <li>Automated model retraining pipeline</li>
+            <li>Email/SMS alert integration for flagged transactions</li>
+          </ul>
+
+          <div class="alert alert-warning border-0 mt-4 small mb-0">
+            <i class="bi bi-shield-exclamation me-1"></i>
+            <strong>Disclaimer:</strong> This application is built solely for academic demonstration.
+            It does not constitute financial, legal, or security advice. Do not use for real banking
+            or payment processing decisions.
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Sidebar -->
+    <div class="col-lg-3">
+      <div class="card shadow-sm mb-3">
+        <div class="card-body">
+          <h6 class="fw-semibold mb-3">Technology Stack</h6>
+          <ul class="list-unstyled small mb-0">
+            <li class="mb-2"><i class="bi bi-check-circle-fill text-success me-2"></i>Python 3</li>
+            <li class="mb-2"><i class="bi bi-check-circle-fill text-success me-2"></i>Flask (web framework)</li>
+            <li class="mb-2"><i class="bi bi-check-circle-fill text-success me-2"></i>Scikit-learn</li>
+            <li class="mb-2"><i class="bi bi-check-circle-fill text-success me-2"></i>Imbalanced-learn (SMOTE)</li>
+            <li class="mb-2"><i class="bi bi-check-circle-fill text-success me-2"></i>Pandas &amp; NumPy</li>
+            <li class="mb-2"><i class="bi bi-check-circle-fill text-success me-2"></i>Joblib (model persistence)</li>
+            <li class="mb-2"><i class="bi bi-check-circle-fill text-success me-2"></i>SQLite (database)</li>
+            <li class="mb-2"><i class="bi bi-check-circle-fill text-success me-2"></i>Bootstrap 5</li>
+            <li class="mb-2"><i class="bi bi-check-circle-fill text-success me-2"></i>Chart.js</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="card shadow-sm">
+        <div class="card-body">
+          <h6 class="fw-semibold mb-3">ML Algorithms</h6>
+          <ul class="list-unstyled small mb-0">
+            <li class="mb-2">
+              <i class="bi bi-diagram-2 text-primary me-2"></i>
+              <strong>Logistic Regression</strong><br />
+              <span class="text-muted ms-4">Linear probabilistic classifier</span>
+            </li>
+            <li class="mb-2">
+              <i class="bi bi-diagram-3 text-info me-2"></i>
+              <strong>Decision Tree</strong><br />
+              <span class="text-muted ms-4">Interpretable rule-based model</span>
+            </li>
+            <li class="mb-2">
+              <i class="bi bi-tree text-success me-2"></i>
+              <strong>Random Forest</strong><br />
+              <span class="text-muted ms-4">Ensemble of decision trees</span>
+            </li>
+            <li class="mb-0">
+              <i class="bi bi-shuffle text-warning me-2"></i>
+              <strong>SMOTE</strong><br />
+              <span class="text-muted ms-4">Class imbalance handling</span>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+{% endblock %}
